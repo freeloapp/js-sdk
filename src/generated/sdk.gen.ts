@@ -416,7 +416,7 @@ export const removeProjectWorkersByEmails = <ThrowOnError extends boolean = fals
  * - Kick-starting recurring engagements
  *
  * **Behavior notes (non-obvious):**
- * - `currency_iso` is optional — if omitted, the server derives it from the caller's locale (CZ → CZK, EN → USD, etc.) via `LanguageCurrencyMapper`. Pass it explicitly if you need a predictable result.
+ * - `currency_iso` is optional — if omitted, the new project takes the template's currency. A project's currency cannot be changed later.
  * - `project_owner_id` defaults to the authenticated caller if not provided. The user must be owner-eligible; otherwise `400 InvalidArgumentException`.
  * - `preset_date_from` anchors every due date of the template's tasks: each moves by its offset from the task's creation date. There are no fixed dates. If omitted, dates are anchored to today.
  * - `layout` (top-level) sets the new project's default view. If omitted, the template's view is kept.
