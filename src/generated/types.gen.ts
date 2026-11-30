@@ -12,6 +12,29 @@ export type ErrorResponse = {
     errors?: Array<string>;
 };
 
+export type TasklistMoveConflictResponse = {
+    errors: Array<string>;
+    /**
+     * Present when multi-project task conflicts block the move.
+     */
+    conflicting_tasks?: Array<{
+        id?: number;
+        uuid?: string;
+        name?: string;
+        /**
+         * Whether the caller loses access to the task by the move.
+         */
+        user_will_lose_access?: boolean;
+    }>;
+    /**
+     * Present when workers would lose access to the tasklist.
+     */
+    users_losing_access?: Array<{
+        id?: number;
+        fullname?: string;
+    }>;
+};
+
 export type PaginatedResponse = {
     total?: number;
     count?: number;
@@ -2226,16 +2249,21 @@ export type CreateProjectFromTemplateData = {
         project_owner_id?: number;
         currency_iso?: 'CZK' | 'EUR' | 'USD';
         /**
-         * Date to set floating due dates in templates
+         * Date the template's task due dates are anchored to (default today)
          */
         preset_date_from?: string;
-        general_settings?: {
-            layout?: 'rows' | 'kanban';
-        };
         /**
-         * Users from template to invite
+         * Default view of the new project (default the template's)
+         */
+        layout?: 'rows' | 'kanban' | 'table' | 'timeline' | 'mind_map';
+        /**
+         * Template members to invite
          */
         users_ids?: Array<number>;
+        /**
+         * Invite every template member (ignored when users_ids is given)
+         */
+        invite_all_workers?: boolean;
     };
     path: {
         template_id: number;
@@ -2969,6 +2997,65 @@ export type ActivateTasklistResponses = {
 };
 
 export type ActivateTasklistResponse = ActivateTasklistResponses[keyof ActivateTasklistResponses];
+
+export type MoveTasklistData = {
+    body?: {
+        custom_fields_action?: 'nothing' | 'delete_what_cant_be_keep' | 'move_to_comments_what_cant_be_keep' | 'delete_all' | 'move_to_comments_all';
+        work_reports_action?: 'move_to_target_project' | 'keep_on_origin_project';
+        /**
+         * Detach the conflicting multi-project task instances reported in `conflicting_tasks`. Also accepts that workers lose access.
+         */
+        resolve_multi_project_conflicts?: boolean;
+        /**
+         * Accept that the workers reported in `users_losing_access` lose access.
+         */
+        force_move?: boolean;
+    };
+    path: {
+        tasklist_id: number;
+        project_id: number;
+    };
+    query?: never;
+    url: '/tasklist/{tasklist_id}/move/{project_id}';
+};
+
+export type MoveTasklistErrors = {
+    /**
+     * Invalid body, the target project is the source project, or the projects use different currencies and the tasklist has work reports with a non-zero cost
+     */
+    400: ErrorResponse;
+    /**
+     * The plan of the project owner has expired
+     */
+    402: ErrorResponse;
+    /**
+     * No access to one of the projects, the caller is not allowed to move the tasklist, or resolving the conflicts would detach a task in a tasklist the caller cannot access
+     */
+    403: ErrorResponse;
+    /**
+     * Tasklist or project not found
+     */
+    404: ErrorResponse;
+    /**
+     * The move needs a confirmation flag — see the two-step confirmation above
+     */
+    409: TasklistMoveConflictResponse;
+    /**
+     * The tasklist could not be moved
+     */
+    422: ErrorResponse;
+};
+
+export type MoveTasklistError = MoveTasklistErrors[keyof MoveTasklistErrors];
+
+export type MoveTasklistResponses = {
+    /**
+     * Successful response
+     */
+    200: SuccessResponse;
+};
+
+export type MoveTasklistResponse = MoveTasklistResponses[keyof MoveTasklistResponses];
 
 export type CreateTasklistFromTemplateData = {
     body: {
@@ -5079,11 +5166,24 @@ export type InviteUsersToProjectsData = {
         projects_ids: Array<number>;
         emails?: Array<string>;
         users_ids?: Array<number>;
+        /**
+         * Tasklist IDs the invited users get access to. Each must belong to one of `projects_ids` where the caller is a project manager. Omit for full project access.
+         */
+        acl_tasklists?: Array<number>;
     };
     path?: never;
     query?: never;
     url: '/users/manage-workers';
 };
+
+export type InviteUsersToProjectsErrors = {
+    /**
+     * Invalid body or a tasklist in `acl_tasklists` outside the caller's `projects_ids`
+     */
+    400: ErrorResponse;
+};
+
+export type InviteUsersToProjectsError = InviteUsersToProjectsErrors[keyof InviteUsersToProjectsErrors];
 
 export type InviteUsersToProjectsResponses = {
     /**
@@ -5152,7 +5252,7 @@ export type GetOutOfOfficeData = {
 
 export type GetOutOfOfficeErrors = {
     /**
-     * The target is another user who is not the caller's coworker, or whose e-mail domain the caller has not verified
+     * The target is another user who is not the caller's coworker
      */
     400: ErrorResponse;
     /**
