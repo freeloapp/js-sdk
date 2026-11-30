@@ -2247,6 +2247,9 @@ export type CreateProjectFromTemplateData = {
     body: {
         name?: string;
         project_owner_id?: number;
+        /**
+         * Currency of the new project (default the template's); cannot be changed later
+         */
         currency_iso?: 'CZK' | 'EUR' | 'USD';
         /**
          * Date the template's task due dates are anchored to (default today)
