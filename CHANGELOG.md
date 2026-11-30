@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.8.0](https://github.com/freeloapp/js-sdk/compare/js-sdk-v2.7.5...js-sdk-v2.8.0) (2026-11-30)
+
+
+### Added
+
+* regenerate SDK from updated OpenAPI spec ([#38](https://github.com/freeloapp/js-sdk/issues/38)) ([2794730](https://github.com/freeloapp/js-sdk/commit/279473091f515da9e1382215197c6bff31795022))
+
+
+### Fixed
+
+* regenerate SDK from updated OpenAPI spec ([#36](https://github.com/freeloapp/js-sdk/issues/36)) ([cd7f4b0](https://github.com/freeloapp/js-sdk/commit/cd7f4b07b3956157b824dbffff9b0c6f4a33f7c8))
+
 ## [2.7.5](https://github.com/freeloapp/js-sdk/compare/js-sdk-v2.7.4...js-sdk-v2.7.5) (2026-11-03)
 
 
