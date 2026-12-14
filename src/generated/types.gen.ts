@@ -478,6 +478,16 @@ export type TaskLabelAddInput = {
 };
 
 /**
+ * A label in the `labels` of task create, subtask create and task edit. All three keys are required, also for an existing label; a missing key returns 400. Names are compared exactly (case-sensitive). (1) `uuid` of an existing label with its exact current `name`: that label is assigned; `color` is ignored and the label is not renamed or recolored. (2) `uuid` of an existing label with a different `name`: that label is still assigned, and in addition your own label with this `name` and `color` is assigned — created with a new UUID if you have none. (3) `uuid` of no existing label: your own label with this `name` and `color` is assigned if you have one, otherwise a new label is created with the given `uuid`. To assign existing labels by UUID alone, use `POST /task-labels/add-to-task/{task_id}`.
+ *
+ */
+export type TaskLabelSetInput = {
+    uuid: string;
+    name: string;
+    color: TaskLabelColorValue;
+};
+
+/**
  * Three input modes: (1) UUID — removes the label identified by UUID. (2) Name only — removes all labels with that name regardless of color. (3) Name + color — removes the label matching both name and color.
  *
  */
@@ -570,6 +580,9 @@ export type TaskCreate = {
     due_date_end?: string;
     worker?: number;
     priority_enum?: 'h' | 'm' | 'l';
+    /**
+     * **Planned:** sent as a string, or with an empty `content`, it is silently dropped today (the task has no description); it will return `400`.
+     */
     comment?: {
         /**
          * First comment of the task (becomes its description). Supports inline file anchors `<a data-freelo-uuid="{file_uuid}">caption</a>`.
@@ -580,7 +593,7 @@ export type TaskCreate = {
          */
         files?: Array<FileUpload>;
     };
-    labels?: Array<TaskLabelAddInput>;
+    labels?: Array<TaskLabelSetInput>;
     tracking_users_ids?: Array<number>;
     turn_off_authors_tracking?: boolean;
     subtasks?: Array<SubtaskCreate>;
@@ -822,12 +835,40 @@ export type SubtaskCreate = {
     comment?: {
         content?: string;
     };
-    labels?: Array<TaskLabelAddInput>;
+    labels?: Array<TaskLabelSetInput>;
     tracking_users_ids?: Array<number>;
     /**
      * When true, the authenticated caller (the action author) is kept in the notification recipients even though they triggered the action. Useful for automations acting under your own token. Only takes effect if you are otherwise a subscriber/worker/tracking user of the target.
      */
     notify_author?: boolean;
+};
+
+export type SubtaskCreateWithPosition = SubtaskCreate & {
+    /**
+     * Place among the task's active subtasks, 1 = first. Past the end or omitted puts it last. This is the order, not the placement in the mind map.
+     */
+    position?: number;
+};
+
+export type SubtasksOrder = {
+    /**
+     * IDs of all active subtasks of the task (`id` of the subtask listing) in the new order.
+     */
+    subtask_ids: Array<number>;
+};
+
+export type SubtaskPosition = {
+    /**
+     * Place among the active siblings, 1 = first. Past the end puts it last. This is the order, not the placement in the mind map.
+     */
+    position: number;
+};
+
+export type TaskPosition = SubtaskPosition & {
+    /**
+     * To-do list of a multi-project task to reorder in. Defaults to the first to-do list of the task you can see. Ignored for a smart subtask.
+     */
+    tasklist_id?: number;
 };
 
 /**
@@ -865,7 +906,7 @@ export type SubtaskCreated = {
 export type Subtask = {
     id?: number;
     /**
-     * Subtask kind discriminator: `subtask` = smart subtask (has its own `task_id`), `taskcheck` = simple checklist item (`task_id` is null). On the public API a `taskcheck` supports read, create, edit (name/worker only), finish, activate and delete via the `/api/v1/taskcheck/{taskcheck_id}*` endpoints.
+     * Subtask kind discriminator: `subtask` = smart subtask (has its own `task_id`), `taskcheck` = simple checklist item (`task_id` is null). On the public API a `taskcheck` supports read, create, edit (name/worker only), finish, activate, delete and position via the `/api/v1/taskcheck/{taskcheck_id}*` endpoints; a `subtask` is moved with `/api/v1/task/{task_id}/position`.
      */
     type?: 'subtask' | 'taskcheck';
     task_id?: number | null;
@@ -1683,12 +1724,12 @@ export type SearchResult = {
 };
 
 /**
- * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+ * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
  */
 export type PageParam = number;
 
 /**
- * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+ * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
  */
 export type PageAliasParam = number;
 
@@ -1860,11 +1901,11 @@ export type GetAllProjectsData = {
         'created_in_range[date_from]'?: string;
         'created_in_range[date_to]'?: string;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -1889,11 +1930,11 @@ export type GetInvitedProjectsData = {
     path?: never;
     query?: {
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -1918,11 +1959,11 @@ export type GetArchivedProjectsData = {
     path?: never;
     query?: {
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -1953,11 +1994,11 @@ export type GetTemplateProjectsData = {
         'created_in_range[date_from]'?: string;
         'created_in_range[date_to]'?: string;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -1984,17 +2025,17 @@ export type GetUserProjectsData = {
     };
     query?: {
         /**
-         * States: 1=active, 2=archived, 3=template
+         * States: 1=active, 2=archived, 3=template. **Planned:** any other state is silently dropped today (with none left the default active + template applies); it will return `400`.
          */
         'states_ids[]'?: Array<1 | 2 | 3>;
         order_by?: 'name' | 'date_add' | 'date_edited_at';
         order?: 'asc' | 'desc';
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -2092,11 +2133,11 @@ export type GetProjectWorkersData = {
     };
     query?: {
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -2247,6 +2288,9 @@ export type CreateProjectFromTemplateData = {
     body: {
         name?: string;
         project_owner_id?: number;
+        /**
+         * Currency of the new project (default the template's); cannot be changed later
+         */
         currency_iso?: 'CZK' | 'EUR' | 'USD';
         /**
          * Date the template's task due dates are anchored to (default today)
@@ -2291,11 +2335,11 @@ export type GetClientsData = {
     path?: never;
     query?: {
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -2813,7 +2857,7 @@ export type CreateTasklistData = {
          */
         budget?: string;
         /**
-         * Position (order) of the tasklist within the project, 1 = first. Tasklists currently at this position or below shift down by 1 to make room. Values past the end of the list are clamped to `last + 1`. Omit to append at the end.
+         * Position (order) of the tasklist within the project, 1 = first. Tasklists currently at this position or below shift down by 1 to make room. Values past the end of the list are clamped to `last + 1`. Omitted puts the tasklist at the top (position 1).
          *
          * Note: despite the name, this is positional ordering — not to be confused with task `priority_enum` (low/medium/high importance).
          *
@@ -2883,11 +2927,11 @@ export type GetAllTasklistsData = {
         order_by?: 'name' | 'date_add' | 'date_edited_at';
         order?: 'asc' | 'desc';
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -3169,9 +3213,9 @@ export type GetAllTasksData = {
          */
         search_query?: string;
         /**
-         * ID of the tasks state
+         * State of the tasks: `1` active, `5` finished. **Planned:** any other value is ignored today; it will return `400`.
          */
-        state_id?: number;
+        state_id?: 1 | 5;
         /**
          * Filter tasks by project IDs. If empty, tasks from all accessible projects are returned.
          */
@@ -3240,11 +3284,11 @@ export type GetAllTasksData = {
          */
         priority_enum?: 'l' | 'm' | 'h';
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -3272,11 +3316,11 @@ export type GetFinishedTasksData = {
     query?: {
         search_query?: string;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -3401,7 +3445,7 @@ export type EditTaskData = {
          * Allowed options are l, m, h. Set to null to remove priority.
          */
         priority_enum?: 'l' | 'm' | 'h';
-        labels?: Array<TaskLabelAddInput>;
+        labels?: Array<TaskLabelSetInput>;
         /**
          * Set (replace) all tracking users. Pass an empty array to remove all.
          */
@@ -4310,13 +4354,17 @@ export type GetSubtasksInTaskData = {
     };
     query?: {
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
+        /**
+         * Only subtasks in these states, `1` = active, `5` = finished. Default is both.
+         */
+        'states_ids[]'?: Array<1 | 5>;
     };
     url: '/task/{task_id}/subtasks';
 };
@@ -4335,7 +4383,7 @@ export type GetSubtasksInTaskResponses = {
 export type GetSubtasksInTaskResponse = GetSubtasksInTaskResponses[keyof GetSubtasksInTaskResponses];
 
 export type CreateSubtaskData = {
-    body: SubtaskCreate;
+    body: SubtaskCreateWithPosition;
     path: {
         task_id: number;
     };
@@ -4344,6 +4392,10 @@ export type CreateSubtaskData = {
 };
 
 export type CreateSubtaskErrors = {
+    /**
+     * Invalid body, e.g. `position` lower than 1
+     */
+    400: ErrorResponse;
     /**
      * The parent task is already on the deepest subtask level (subtasks nest at most 2 levels deep)
      */
@@ -4360,6 +4412,130 @@ export type CreateSubtaskResponses = {
 };
 
 export type CreateSubtaskResponse = CreateSubtaskResponses[keyof CreateSubtaskResponses];
+
+export type ReorderSubtasksData = {
+    body: SubtasksOrder;
+    path: {
+        task_id: number;
+    };
+    query?: never;
+    url: '/task/{task_id}/subtasks/order';
+};
+
+export type ReorderSubtasksErrors = {
+    /**
+     * Invalid body, e.g. an empty list or more than 5000 IDs
+     */
+    400: ErrorResponse;
+    /**
+     * Two-factor authentication required
+     */
+    403: ErrorResponse;
+    /**
+     * Task not found or not accessible
+     */
+    404: ErrorResponse;
+    /**
+     * `subtask_ids` contains a duplicate, an ID that is not an active subtask of the task, or misses one
+     */
+    409: ErrorResponse;
+};
+
+export type ReorderSubtasksError = ReorderSubtasksErrors[keyof ReorderSubtasksErrors];
+
+export type ReorderSubtasksResponses = {
+    /**
+     * Order saved
+     */
+    200: SuccessResponse;
+};
+
+export type ReorderSubtasksResponse = ReorderSubtasksResponses[keyof ReorderSubtasksResponses];
+
+export type SetTaskPositionData = {
+    body: TaskPosition;
+    path: {
+        task_id: number;
+    };
+    query?: never;
+    url: '/task/{task_id}/position';
+};
+
+export type SetTaskPositionErrors = {
+    /**
+     * Invalid body, e.g. `position` lower than 1
+     */
+    400: ErrorResponse;
+    /**
+     * The plan of the project owner has expired
+     */
+    402: ErrorResponse;
+    /**
+     * Two-factor authentication required, or no access to the to-do list
+     */
+    403: ErrorResponse;
+    /**
+     * Task not found, deleted, not accessible, a checklist item, or `tasklist_id` is not a to-do list of the task
+     */
+    404: ErrorResponse;
+    /**
+     * The task is not active
+     */
+    409: ErrorResponse;
+};
+
+export type SetTaskPositionError = SetTaskPositionErrors[keyof SetTaskPositionErrors];
+
+export type SetTaskPositionResponses = {
+    /**
+     * Task moved
+     */
+    200: SuccessResponse;
+};
+
+export type SetTaskPositionResponse = SetTaskPositionResponses[keyof SetTaskPositionResponses];
+
+export type SetTaskcheckPositionData = {
+    body: SubtaskPosition;
+    path: {
+        /**
+         * ID of the taskcheck (`tasks_checks.id`)
+         */
+        taskcheck_id: number;
+    };
+    query?: never;
+    url: '/taskcheck/{taskcheck_id}/position';
+};
+
+export type SetTaskcheckPositionErrors = {
+    /**
+     * Invalid body, e.g. `position` lower than 1
+     */
+    400: ErrorResponse;
+    /**
+     * Two-factor authentication required
+     */
+    403: ErrorResponse;
+    /**
+     * Checklist item not found, deleted, or its task is not accessible
+     */
+    404: ErrorResponse;
+    /**
+     * The checklist item is finished
+     */
+    409: ErrorResponse;
+};
+
+export type SetTaskcheckPositionError = SetTaskcheckPositionErrors[keyof SetTaskcheckPositionErrors];
+
+export type SetTaskcheckPositionResponses = {
+    /**
+     * Checklist item moved
+     */
+    200: SuccessResponse;
+};
+
+export type SetTaskcheckPositionResponse = SetTaskcheckPositionResponses[keyof SetTaskcheckPositionResponses];
 
 export type FindAvailableTaskLabelsData = {
     body?: never;
@@ -4406,6 +4582,9 @@ export type CreateTaskLabelsData = {
     body: {
         labels?: Array<{
             name?: string;
+            /**
+             * One of `GET /task-label-colors` (legacy colours are accepted too). **Planned:** an unknown colour is stored as the default `#77787a` today; it will return `400`.
+             */
             color?: string;
         }>;
     };
@@ -4660,11 +4839,11 @@ export type GetAllCommentsData = {
         order_by?: 'date_add' | 'date_edited_at';
         order?: 'asc' | 'desc';
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -4876,15 +5055,15 @@ export type GetWorkReportsData = {
         'date_add_range[date_to]'?: string;
         date_edited_from?: string;
         /**
-         * Include the authenticated user's work reports without an associated task. Automatically filters by the authenticated user. Pass `1` to enable, `0` to disable — string values like `true`/`false` are not accepted and silently fall back to the default. Mutually exclusive with `users_ids[]`.
+         * Include the authenticated user's work reports without an associated task. Automatically filters by the authenticated user. Pass `1` to enable, `0` to disable. **Planned:** any other value (`true`, `false`, …) is read as `0` today; it will return `400`. Mutually exclusive with `users_ids[]`.
          */
         with_own_taskless?: 0 | 1;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -5017,11 +5196,11 @@ export type GetIssuedInvoicesData = {
         'date_range[date_to]'?: string;
         'projects_ids[]'?: Array<number>;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -5121,11 +5300,11 @@ export type GetAllUsersData = {
     path?: never;
     query?: {
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -5163,11 +5342,17 @@ export type GetProjectManagerOfResponse = GetProjectManagerOfResponses[keyof Get
 
 export type InviteUsersToProjectsData = {
     body: {
+        /**
+         * **Planned:** IDs sent as integer-valued strings (`"123"`) are cast to integers today; they will return `400`.
+         */
         projects_ids: Array<number>;
         emails?: Array<string>;
+        /**
+         * **Planned:** IDs sent as integer-valued strings (`"123"`) are cast to integers today; they will return `400`.
+         */
         users_ids?: Array<number>;
         /**
-         * Tasklist IDs the invited users get access to. Each must belong to one of `projects_ids` where the caller is a project manager. Omit for full project access.
+         * Tasklist IDs the invited users get access to. Each must belong to one of `projects_ids` where the caller is a project manager. Omit for full project access. **Planned:** IDs sent as integer-valued strings (`"123"`) are cast to integers today; they will return `400`.
          */
         acl_tasklists?: Array<number>;
     };
@@ -5342,11 +5527,11 @@ export type GetAllNotificationsData = {
          */
         is_only_unread?: 0 | 1;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -5408,17 +5593,20 @@ export type GetAllEventsData = {
     query?: {
         'projects_ids[]'?: Array<number>;
         'users_ids[]'?: Array<number>;
+        /**
+         * Values from `GET /events-types`. **Planned:** an unknown type is silently dropped today (with none left the type filter is not applied and all types are returned); it will return `400`.
+         */
         'events_types[]'?: Array<string>;
         order?: 'asc' | 'desc';
         'date_range[date_from]'?: string;
         'date_range[date_to]'?: string;
         'tasks_ids[]'?: Array<number>;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
@@ -5535,11 +5723,11 @@ export type GetAllDocsAndFilesData = {
          */
         search?: string;
         /**
-         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `page` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         p?: number;
         /**
-         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided.
+         * Page number (starting from 0). Alias of `p` — `p` takes precedence when both are provided. **Planned:** a value that is not an integer is cast today: the leading integer is used (`1,order_by=date_add` and `1.5` are page 1, the rest is ignored), text with no leading number is page 0; it will return `400`. Join query parameters with `&`.
          */
         page?: number;
     };
